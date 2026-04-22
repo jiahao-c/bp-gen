@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+		<title>PassGen — Mobile Boarding Pass Generator</title>
+		<meta name="description" content="Generate beautiful, Apple Wallet–style mobile boarding passes right in your browser.">
+		<link rel="stylesheet" href="./css/style.css" />
+		<link rel="icon" href="./img/favicon.png">
+	</head>
+	<body id="body" onload="start()">
+		<header class="app-header">
+			<h1><a href="#"><span class="brand-pass">PASS</span><span class="brand-gen">GEN</span></a></h1>
+			<nav class="menu">
+				<button class="btn icon-btn" id="newBtn" title="New boarding pass" onclick="newPass()"><span class="mdi--plus"></span></button>
+				<label class="btn icon-btn" id="scanBtn" for="qrCodeInput" title="Scan boarding pass QR / barcode from image"><span class="mdi--qrcode-plus"></span></label>
+				<button class="btn icon-btn" id="savedBtn" title="Saved passes" onclick="openModal('saved-modal')"><span class="mdi--list"></span><span id="savedBadge" class="badge hide">0</span></button>
+				<button class="btn icon-btn" id="editBtn" title="Edit boarding pass" onclick="openModal('edit-modal')"><span class="mdi--edit"></span></button>
+				<button class="btn icon-btn" id="saveBtn" title="Save this pass" onclick="saveCurrentPass()"><span class="mdi--bookmark-plus"></span></button>
+			</nav>
+		</header>
+
+		<main class="stage">
+			<div id="errMsg" class="err-msg"></div>
+
+			<!-- Boarding Pass -->
+			<article class="pass" id="pass" style="--pass-bg:#05164d;--pass-accent:#ffad00;--pass-fg:#ffffff">
+				<header class="pass-head">
+					<div class="pass-airline">
+						<div class="pass-airline-code" id="passAirlineCode">LH</div>
+						<div class="pass-airline-name" id="passAirlineName">LUFTHANSA</div>
+					</div>
+					<div class="pass-type">BOARDING PASS</div>
+				</header>
+
+				<section class="pass-route">
+					<div class="pass-endpoint">
+						<div class="pass-airport" id="passFromCode">HAM</div>
+						<div class="pass-city" id="passFromCity">Hamburg</div>
+					</div>
+					<div class="pass-plane" aria-hidden="true">
+						<svg viewBox="0 0 48 16" xmlns="http://www.w3.org/2000/svg"><path d="M3 8h30l6-6h3l-3 6h6v2h-6l3 6h-3l-6-6H3z" fill="currentColor"/></svg>
+					</div>
+					<div class="pass-endpoint pass-endpoint-right">
+						<div class="pass-airport" id="passToCode">FRA</div>
+						<div class="pass-city" id="passToCity">Frankfurt</div>
+					</div>
+				</section>
+
+				<section class="pass-times">
+					<div class="pass-field">
+						<div class="pass-label">Depart</div>
+						<div class="pass-value" id="passDepartTime">14:30</div>
+					</div>
+					<div class="pass-field pass-field-center">
+						<div class="pass-label">Date</div>
+						<div class="pass-value" id="passDate">15 MAR</div>
+					</div>
+					<div class="pass-field pass-field-right">
+						<div class="pass-label">Arrive</div>
+						<div class="pass-value" id="passArriveTime">15:45</div>
+					</div>
+				</section>
+
+				<div class="pass-divider" aria-hidden="true">
+					<span class="notch notch-left"></span>
+					<span class="dashes"></span>
+					<span class="notch notch-right"></span>
+				</div>
+
+				<section class="pass-grid">
+					<div class="pass-field">
+						<div class="pass-label">Passenger</div>
+						<div class="pass-value pass-value-md" id="passName">DOE / JOHN</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Flight</div>
+						<div class="pass-value" id="passFlight">LH 1234</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Seat</div>
+						<div class="pass-value pass-seat" id="passSeat">35A</div>
+					</div>
+
+					<div class="pass-field">
+						<div class="pass-label">Gate</div>
+						<div class="pass-value" id="passGate">A12</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Boarding</div>
+						<div class="pass-value" id="passBoarding">13:50</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Class</div>
+						<div class="pass-value" id="passClass">ECONOMY</div>
+					</div>
+
+					<div class="pass-field">
+						<div class="pass-label">Terminal</div>
+						<div class="pass-value" id="passTerminal">2</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Group</div>
+						<div class="pass-value" id="passGroup">4</div>
+					</div>
+					<div class="pass-field">
+						<div class="pass-label">Booking</div>
+						<div class="pass-value" id="passBookRef">XYZ123</div>
+					</div>
+				</section>
+
+				<section class="pass-barcode">
+					<div class="pass-barcode-inner">
+						<img id="theimg2" alt="Boarding pass barcode" src="./img/loading.gif" />
+						<canvas id="theimg3" style="display:none;"></canvas>
+					</div>
+					<div class="pass-barcode-label" id="passSeqLabel">SEQ · 0421</div>
+				</section>
+			</article>
+
+			<div class="pass-hint">Take a screenshot to share your pass · tap <span class="mdi--edit"></span> to edit</div>
+		</main>
+
+		<!-- Edit Modal -->
+		<div id="edit-modal" class="modal-window" role="dialog" aria-modal="true">
+			<div class="background" onclick="closeModal('edit-modal')"></div>
+			<div class="foreground">
+				<button class="modal-close" onclick="closeModal('edit-modal')" title="Close"><span class="mdi--close-thick"></span></button>
+				<h2>Boarding Pass Details</h2>
+
+				<h3 class="section-title">Airline</h3>
+				<div class="row">
+					<div class="column column-wide">
+						<label for="airlinePreset">Airline preset</label>
+						<select id="airlinePreset" onchange="applyAirlinePreset()"></select>
+					</div>
+				</div>
+				<div class="row">
+					<div class="column">
+						<label for="airlineNameEd">Airline name</label>
+						<input id="airlineNameEd" type="text" placeholder="Lufthansa" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="fOpEd">Airline code</label>
+						<input id="fOpEd" type="text" placeholder="LH" maxlength="3" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="airlineColorEd">Primary color</label>
+						<input id="airlineColorEd" type="color" value="#05164d" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="airlineAccentEd">Accent color</label>
+						<input id="airlineAccentEd" type="color" value="#ffad00" oninput="onPassInput()">
+					</div>
+				</div>
+
+				<h3 class="section-title">Passenger</h3>
+				<div class="row">
+					<div class="column">
+						<label for="firstNameEd">First name</label>
+						<input id="firstNameEd" type="text" placeholder="John" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="lastNameEd">Last name</label>
+						<input id="lastNameEd" type="text" placeholder="Doe" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="bookRefEd">Booking ref</label>
+						<input id="bookRefEd" type="text" placeholder="XYZ123" maxlength="7" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="seqNumEd">Sequence #</label>
+						<input id="seqNumEd" type="text" placeholder="0421" maxlength="4" oninput="onPassInput()">
+					</div>
+				</div>
+
+				<h3 class="section-title">Route</h3>
+				<div class="row">
+					<div class="column">
+						<label for="fromEd">From (IATA)</label>
+						<input id="fromEd" type="text" placeholder="HAM" maxlength="3" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="fromCityEd">From city</label>
+						<input id="fromCityEd" type="text" placeholder="Hamburg" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="toEd">To (IATA)</label>
+						<input id="toEd" type="text" placeholder="FRA" maxlength="3" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="toCityEd">To city</label>
+						<input id="toCityEd" type="text" placeholder="Frankfurt" oninput="onPassInput()">
+					</div>
+				</div>
+
+				<h3 class="section-title">Flight</h3>
+				<div class="row">
+					<div class="column">
+						<label for="fNumEd">Flight number</label>
+						<input id="fNumEd" type="text" placeholder="1234" maxlength="5" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="dateEd">Date</label>
+						<input id="dateEd" type="date" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="departTimeEd">Depart time</label>
+						<input id="departTimeEd" type="time" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="arriveTimeEd">Arrive time</label>
+						<input id="arriveTimeEd" type="time" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="boardingTimeEd">Boarding time</label>
+						<input id="boardingTimeEd" type="time" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="seatNumEd">Seat</label>
+						<input id="seatNumEd" type="text" placeholder="35A" maxlength="4" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="classSel">Class</label>
+						<select id="classSel" onchange="onPassInput()">
+							<option value="Y">Economy</option>
+							<option value="W">Premium Economy</option>
+							<option value="C">Business</option>
+							<option value="F">First</option>
+						</select>
+					</div>
+					<div class="column">
+						<label for="gateEd">Gate</label>
+						<input id="gateEd" type="text" placeholder="A12" maxlength="4" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="terminalEd">Terminal</label>
+						<input id="terminalEd" type="text" placeholder="2" maxlength="3" oninput="onPassInput()">
+					</div>
+					<div class="column">
+						<label for="groupEd">Boarding group</label>
+						<input id="groupEd" type="text" placeholder="4" maxlength="3" oninput="onPassInput()">
+					</div>
+				</div>
+
+				<h3 class="section-title">Barcode</h3>
+				<div class="row">
+					<div class="column">
+						<label for="codeTypeSel">Barcode format</label>
+						<select id="codeTypeSel" onchange="typeUpdate()">
+							<option value="0">Aztec (2D)</option>
+							<option value="1">PDF417 (1D)</option>
+						</select>
+					</div>
+					<div class="column">
+						<label for="symSize">Render size</label>
+						<input id="symSize" type="number" onchange="onPassInput()" value="11">
+					</div>
+				</div>
+
+				<div class="modal-actions">
+					<button class="btn btn-secondary" onclick="closeModal('edit-modal')">Done</button>
+					<button class="btn btn-primary" onclick="saveCurrentPass(); closeModal('edit-modal')">Save Pass</button>
+				</div>
+
+				<!-- Hidden legacy/required fields -->
+				<input id="dayOfYearEd" value="0" disabled class="hide">
+				<select id="eccSelect" disabled class="hide">
+					<option value="0">0</option>
+					<option value="1">1</option>
+					<option value="2">2</option>
+					<option value="3">3</option>
+				</select>
+				<div id="textEdit" class="hide"></div>
+			</div>
+		</div>
+
+		<!-- Saved passes modal -->
+		<div id="saved-modal" class="modal-window" role="dialog" aria-modal="true">
+			<div class="background" onclick="closeModal('saved-modal')"></div>
+			<div class="foreground">
+				<button class="modal-close" onclick="closeModal('saved-modal')" title="Close"><span class="mdi--close-thick"></span></button>
+				<h2>Saved Passes</h2>
+				<div id="savedList" class="saved-list"></div>
+				<div id="savedEmpty" class="saved-empty">No saved passes yet. Edit a pass and hit <em>Save</em> to keep it here.</div>
+			</div>
+		</div>
+
+		<footer class="app-footer">
+			<div id="copyright">Use at own risk · educational use only · <a target="_blank" href="https://github.com/bitnulleins/BoardingPass-QR-Code-Generator">GitHub</a></div>
+		</footer>
+
+		<div id="reader" class="hide"></div>
+		<input type="file" id="qrCodeInput" accept="image/*" onchange="loadQRCode(this)">
+
+		<script src="./js/qrcode-generator.js"></script>
+		<script src="./js/html5-qrcode.js"></script>
+		<script src="./js/frontend.js"></script>
+	</body>
+</html>
